@@ -44,6 +44,18 @@ test('cancelling restocks, and a reviewed order needs a reason', () => {
   assert.equal(planOrderAction({ status: 'review' }, 'cancel', {}).ok, false);
 });
 
+test('cancellation decisions clear the request and declining requires an audit note', () => {
+  const cancelRequest = { status: 'pending', cancelRequestedAt: new Date() };
+  assert.ok(getAllowedActions(cancelRequest).includes('decline-cancel-request'));
+  assert.deepEqual(planOrderAction(cancelRequest, 'cancel', {}).unset, { cancelRequestedAt: '' });
+  assert.deepEqual(planOrderAction({ ...paidOrder, cancelRequestedAt: new Date() }, 'refund', { note: 'Customer request' }).unset, { cancelRequestedAt: '' });
+  assert.equal(planOrderAction(cancelRequest, 'decline-cancel-request', {}).ok, false);
+  const declined = planOrderAction(cancelRequest, 'decline-cancel-request', { note: 'Already shipped by carrier' });
+  assert.equal(declined.ok, true);
+  assert.deepEqual(declined.unset, { cancelRequestedAt: '' });
+  assert.equal(planOrderAction({ status: 'pending' }, 'decline-cancel-request', { note: 'No request' }).ok, false);
+});
+
 test('actions not allowed in the current state are refused', () => {
   const plan = planOrderAction({ status: 'refunded' }, 'cancel', {});
   assert.equal(plan.ok, false);

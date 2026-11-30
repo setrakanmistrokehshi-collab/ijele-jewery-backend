@@ -9,17 +9,19 @@ export const SHIPPING_STEP_LABELS = ['Processing', 'Packed', 'Shipped', 'Deliver
 const SHIPPING_STEP_BY_ACTION = { processing: 0, packed: 1, shipped: 2, delivered: 3 };
 const SHIPPING_ACTIONS = Object.keys(SHIPPING_STEP_BY_ACTION);
 
-export const ORDER_ACTIONS = [...SHIPPING_ACTIONS, 'mark-paid', 'cancel', 'refund', 'mark-refunded'];
+export const ORDER_ACTIONS = [...SHIPPING_ACTIONS, 'mark-paid', 'cancel', 'refund', 'mark-refunded', 'decline-cancel-request'];
 
 /** Which actions make sense for an order in its current state. The admin UI shows exactly these. */
 export function getAllowedActions(order) {
+  let actions;
   switch (order.status) {
-    case 'pending': return ['cancel'];
-    case 'review': return ['mark-paid', 'cancel'];
-    case 'paid': return [...SHIPPING_ACTIONS, 'refund'];
-    case 'refund_pending': return ['mark-refunded'];
-    default: return []; // cancelled, refunded, expired and failed are final
+    case 'pending': actions = ['cancel']; break;
+    case 'review': actions = ['mark-paid', 'cancel']; break;
+    case 'paid': actions = [...SHIPPING_ACTIONS, 'refund']; break;
+    case 'refund_pending': actions = ['mark-refunded']; break;
+    default: actions = []; // cancelled, refunded, expired and failed are final
   }
+  return order.cancelRequestedAt ? [...actions, 'decline-cancel-request'] : actions;
 }
 
 const noteRequired = (reason) => ({ ok: false, error: `Add a note: ${reason}.` });
@@ -38,6 +40,7 @@ export function planOrderAction(order, action, input = {}) {
     return { ok: false, error: `Cannot ${action} an order that is ${order.status}.` };
   }
   const note = (input.note ?? '').trim();
+  const clearCancellationRequest = order.cancelRequestedAt ? { cancelRequestedAt: '' } : undefined;
 
   if (action in SHIPPING_STEP_BY_ACTION) {
     const step = SHIPPING_STEP_BY_ACTION[action];
@@ -65,13 +68,27 @@ export function planOrderAction(order, action, input = {}) {
       if (order.status === 'review' && !note) return noteRequired('say why this order is being cancelled');
       return {
         ok: true, changes: { status: 'cancelled' },
+        unset: clearCancellationRequest,
         from: order.status, to: 'cancelled', shouldRestock: true, notifyCustomer: null,
       };
     case 'refund':
       if (!note) return noteRequired('give the refund reason');
       return {
         ok: true, changes: { status: 'refund_pending' },
+        unset: clearCancellationRequest,
         from: order.status, to: 'refund_pending', shouldRestock: Boolean(input.restock), notifyCustomer: null,
+      };
+    case 'decline-cancel-request':
+      if (!order.cancelRequestedAt) return { ok: false, error: 'There is no cancellation request to decline.' };
+      if (!note) return noteRequired('explain why the cancellation request was declined');
+      return {
+        ok: true,
+        changes: {},
+        unset: { cancelRequestedAt: '' },
+        from: order.status,
+        to: order.status,
+        shouldRestock: false,
+        notifyCustomer: null,
       };
     case 'mark-refunded':
       return {

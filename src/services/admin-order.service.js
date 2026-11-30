@@ -54,12 +54,22 @@ export async function applyAdminOrderAction({ orderId, adminId, input }) {
   const update = {
     $set: plan.changes,
     // An admin decision settles whatever put the order in review.
-    ...(order.status === 'review' ? { $unset: { reviewReason: '' } } : {}),
+    ...((order.status === 'review' || plan.unset) ? {
+      $unset: {
+        ...(order.status === 'review' ? { reviewReason: '' } : {}),
+        ...plan.unset,
+      },
+    } : {}),
     $push: { history: historyEntry },
   };
+  const cancellationRequestFilter = { cancelRequestedAt: order.cancelRequestedAt ?? null };
   const updatedOrder = plan.shouldReserveStock
     ? await updateAndReserveStock(order, update)
-    : await Order.findOneAndUpdate({ _id: orderId, status: order.status, step: order.step }, update, { new: true }).lean();
+    : await Order.findOneAndUpdate(
+      { _id: orderId, status: order.status, step: order.step, ...cancellationRequestFilter },
+      update,
+      { new: true },
+    ).lean();
   if (!updatedOrder) throw new HttpError(409, 'This order just changed. Reload and try again.');
 
   // At most once per order, even if the checkout already expired or the admin clicks twice.
