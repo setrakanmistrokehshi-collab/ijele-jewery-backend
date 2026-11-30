@@ -54,10 +54,9 @@ const orderSchema = new Schema(
     netProfit: { type: Number, required: true, validate: isWholeNumber }, // revenue - operatingExpenses
     status: { type: String, enum: ORDER_STATUSES, default: 'pending', index: true },
     cancelRequestedAt: Date,
-    // Why a person has to look at this order (set while status is 'review'): see REVIEW_REASONS.
     reviewReason: String,
-    // True once the reserved units went back on the shelf. It makes releasing stock happen at most once,
-    // however many times an expiry webhook, the sweeper or an admin tries.
+    // Why a person has to look at this order (set while status is 'review'): see REVIEW_REASONS.
+   
     stockReleased: { type: Boolean, default: false },
     bachsCheckoutId: { type: String, index: true },
     checkoutUrl: String,

@@ -9,7 +9,7 @@ const { Order, Product, CheckoutAttempt } = await import('../src/models/index.js
 const { deleteOrder } = await import('../src/controllers/order.controller.js');
 const { deleteProduct } = await import('../src/controllers/product.controller.js');
 const { claimCheckoutAttempt } = await import('../src/services/checkout-attempt.service.js');
-const { createCheckout, MAX_OPEN_CHECKOUTS_PER_CUSTOMER } = await import('../src/services/checkout.service.js');
+const { buildCheckoutParameters, createCheckout, MAX_OPEN_CHECKOUTS_PER_CUSTOMER } = await import('../src/services/checkout.service.js');
 
 const fakeResponse = () => {
   const response = { statusCode: 200, body: undefined };
@@ -19,6 +19,18 @@ const fakeResponse = () => {
   return response;
 };
 const objectId = 'a'.repeat(24);
+
+test('Bachs checkout sessions receive the order email and delivery name for prefill', () => {
+  const parameters = buildCheckoutParameters({
+    _id: objectId,
+    currency: 'USD',
+    revenue: 12500,
+    email: 'customer@example.com',
+    address: { name: 'Ada Customer' },
+  }, 'https://shop.example.com');
+
+  assert.deepEqual(parameters.customer, { email: 'customer@example.com', name: 'Ada Customer' });
+});
 
 test('pending orders can no longer be deleted (they hold stock and may still be paid)', () => {
   assert.ok(!DELETABLE_ORDER_STATUSES.includes('pending'));

@@ -123,8 +123,9 @@ async function createOrderWithReservedStock({
 }
 
 /** The exact request sent to Bachs for an order. Identical on a retry, so Bachs' idempotency key can replay it. */
-const buildCheckoutParameters = (order, clientOrigin) => ({
+export const buildCheckoutParameters = (order, clientOrigin) => ({
   pricing: { currency: order.currency, amount: minorUnitsToDecimalString(order.revenue) },
+  customer: { email: order.email, name: order.address.name },
   reference: String(order._id),
   metadata: { orderId: String(order._id) },
   expires_in_minutes: CHECKOUT_LIFETIME_MINUTES,
