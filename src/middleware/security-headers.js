@@ -4,9 +4,17 @@ const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=()
 
 // This service only returns JSON, so its CSP is maximally strict. The pages' CSP lives in frontend/server.
 const helmetMiddleware = helmet({
-  contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'none'"],
+      scriptSrc: ["'none'"],
+      styleSrc: ["'none'"],
+      imgSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
   referrerPolicy: { policy: 'no-referrer' },
-  strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
+  strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true, preload: true },
   frameguard: { action: 'deny' },
 });
 
